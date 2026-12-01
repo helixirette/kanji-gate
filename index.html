@@ -24,9 +24,12 @@
   </div>
   <div id="word-strip"></div>
 
+  <div id="feedback" role="status"></div>
+
   <section id="write-area" hidden>
     <div id="pad-wrap"><div id="pad"></div></div>
-    <button id="btn-show" class="ghost">Show me</button>
+    <div class="row" id="write-tools"><button id="btn-hint" class="ghost">Hint (next stroke)</button><button id="btn-show" class="ghost">Show kanji</button></div>
+    <div class="row" id="grade" hidden><button id="btn-fail" class="fail">Fail</button><button id="btn-pass" class="pass">Pass</button></div>
   </section>
 
   <section id="type-area" hidden>
@@ -36,8 +39,7 @@
     </form>
   </section>
 
-  <div id="feedback" role="status"></div>
-</main>
+  </main>
 
 <main id="view-done" class="view" hidden>
   <div class="big">開</div>

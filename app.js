@@ -208,6 +208,7 @@ function startWrite(card) {
   current = { card, chars: [...card.w], pos: -1, hinted: false };
   $('write-area').hidden = false; $('type-area').hidden = true;
   $('word-strip').className = '';
+  $('grade').hidden = true; $('write-tools').hidden = false;
   $('prompt-main').textContent = card.r;
   $('prompt-sub').textContent = card.m || '';
   advanceKanji();
@@ -230,44 +231,96 @@ function advanceKanji() {
   if (i >= current.chars.length) return wordDone();
   mountWriter(current.chars[i], false);
 }
+const COLORS = { drawn: '#eceef4', hinted: '#eb6f6f' };
+const SVGNS = 'http://www.w3.org/2000/svg';
+function overlay() {          // our own layer on top of the writer, in the stroke data's coordinates
+  const svg = $('pad').querySelector('svg'); if (!svg) return null;
+  let g = svg.querySelector('g.kg');
+  if (!g) {
+    const size = current.size, pad = current.padPx, sc = (size - 2 * pad) / 1024;
+    g = document.createElementNS(SVGNS, 'g'); g.setAttribute('class', 'kg');
+    g.setAttribute('transform', `translate(${pad}, ${size - pad - 124 * sc}) scale(${sc}, ${-sc})`);
+    g.style.pointerEvents = 'none';
+  }
+  svg.appendChild(g);         // keep it last so it stays on top
+  return g;
+}
+function paintStroke(n, color, cls) {
+  const g = overlay(), d = current && current.data; if (!g || !d || !d.strokes[n]) return null;
+  const p = document.createElementNS(SVGNS, 'path');
+  p.setAttribute('d', d.strokes[n]); p.setAttribute('fill', color); if (cls) p.setAttribute('class', cls);
+  g.appendChild(p); return p;
+}
+function giveStroke() {       // hint: draw the next stroke in, in red, and move on
+  const my = current; if (!my || my.grading || !writer || !my.data) return;
+  const n = my.strokeNum || 0; if (n >= my.data.strokes.length) return;
+  if (!my.hinted) { my.hinted = true; feedback('Hint used.', 'bad'); }
+  my.given = n;
+  paintStroke(n, COLORS.hinted);
+  my.strokeNum = n + 1;
+  writer.skipQuizStroke();
+}
+function flashWrong(drawn) {  // the stroke you just drew, in red, fading out
+  const svg = $('pad').querySelector('svg'); if (!svg || !drawn || !drawn.pathString) return;
+  const p = document.createElementNS(SVGNS, 'path');
+  p.setAttribute('d', drawn.pathString); p.setAttribute('fill', 'none'); p.setAttribute('stroke', COLORS.hinted);
+  p.setAttribute('stroke-width', current.drawW); p.setAttribute('stroke-linecap', 'round'); p.setAttribute('stroke-linejoin', 'round');
+  p.setAttribute('class', 'kg-wrong'); p.style.pointerEvents = 'none';
+  svg.appendChild(p); setTimeout(() => p.remove(), 600);
+}
 function mountWriter(ch, withOutline) {
   const pad = $('pad'); pad.innerHTML = '';
   const size = Math.round($('pad-wrap').getBoundingClientRect().width);
+  const my = current;
+  my.size = size; my.padPx = Math.round(size * 0.07); my.drawW = Math.max(6, Math.round(size / 40));
+  my.strokeNum = 0; my.given = -1; my.data = null;
+  loadStrokes(ch).then(d => { if (current === my) my.data = d; }).catch(() => {});
   writer = HanziWriter.create(pad, ch, {
-    width: size, height: size, padding: Math.round(size * 0.07),
+    width: size, height: size, padding: my.padPx,
     showOutline: withOutline, showCharacter: false,
-    showHintAfterMisses: CFG.hintAfter, highlightOnComplete: true, leniency: CFG.leniency,
-    strokeColor: '#eceef4', outlineColor: '#353a48', drawingColor: '#f2b84b', highlightColor: '#f2b84b',
-    drawingWidth: Math.max(6, Math.round(size / 40)), strokeAnimationSpeed: 1.6, delayBetweenStrokes: 120,
+    showHintAfterMisses: false, highlightOnComplete: false, leniency: CFG.leniency,
+    strokeColor: COLORS.drawn, outlineColor: '#353a48', drawingColor: '#c9cdd8', highlightColor: COLORS.drawn,
+    drawingWidth: my.drawW, strokeAnimationSpeed: 1.6, delayBetweenStrokes: 120,
     charDataLoader: (c, ok, bad) => { loadStrokes(c).then(ok).catch(bad); },
   });
-  const my = current;
   writer.quiz({
+    onCorrectStroke: d => {      // strokes you draw yourself stay white; only hinted ones are red
+      if (current !== my || my.given === d.strokeNum) return;
+      my.strokeNum = d.strokeNum + 1;
+    },
     onMistake: d => {
       if (current !== my) return;
+      flashWrong(d.drawnPath);
       const w = $('pad-wrap'); w.classList.remove('shake'); void w.offsetWidth; w.classList.add('shake');
-      if (d.mistakesOnStroke >= CFG.hintAfter && !my.hinted) {
-        my.hinted = true; feedback('Hint shown. This word won’t count and will come back.', 'bad');
-      }
+      if (d.mistakesOnStroke >= CFG.hintAfter) giveStroke();
     },
-    onComplete: () => { if (current === my) setTimeout(() => current === my && advanceKanji(), 450); },
+    onComplete: () => { if (current === my) setTimeout(() => current === my && advanceKanji(), 650); },
   });
 }
 function showMe() {
-  if (!current || mode() !== 'write' || current.pos >= current.chars.length) return;
+  if (!current || current.grading || mode() !== 'write' || current.pos >= current.chars.length) return;
   current.hinted = true;
   feedback('Shown. This word won’t count and will come back.', 'bad');
   const ch = current.chars[current.pos], my = current;
   try { writer.cancelQuiz(); } catch {}
   writer.animateCharacter({ onComplete: () => { if (current === my) setTimeout(() => current === my && mountWriter(ch, true), 500); } });
 }
-function wordDone() {
-  const { card, hinted } = current; current = null;
+function hintStroke() {
+  if (!current || mode() !== 'write' || current.pos >= current.chars.length) return;
+  giveStroke();
+}
+function wordDone() {         // writing is self-graded: she decides whether it was a pass
+  const my = current; my.grading = true;
+  $('write-tools').hidden = true; $('grade').hidden = false;
+  feedback(`<b>${esc(my.card.w)}</b>${esc(my.card.r)}${my.hinted ? ' \u00b7 hint used' : ''}`, '');
+}
+function grade(pass) {
+  if (!current || !current.grading) return;
+  const { card } = current; current = null;
+  $('grade').hidden = true; $('write-tools').hidden = false;
   dayStats().written++; store.set('stats', stats);
-  if (hinted) { retry.push(card); sinceMiss = 0; feedback(`<b>${esc(card.w)}</b>Doesn’t count this time.`, 'bad'); }
-  else { correct++; feedback(`<b>${esc(card.w)}</b>${esc(card.r)}`, 'good'); }
-  renderDots();
-  setTimeout(next, hinted ? 1300 : 900);
+  if (pass) correct++; else { retry.push(card); sinceMiss = 0; }
+  renderDots(); next();
 }
 
 /* type mode */
@@ -339,6 +392,9 @@ function cancelSkip() { clearInterval(skipTimer); skipTimer = null; $('skip-over
 
 /* ---------- wiring ---------- */
 $('btn-show').onclick = showMe;
+$('btn-hint').onclick = hintStroke;
+$('btn-pass').onclick = () => grade(true);
+$('btn-fail').onclick = () => grade(false);
 $('type-form').onsubmit = submitType;
 $('btn-skip').onclick = startSkip;
 $('btn-skip-cancel').onclick = cancelSkip;

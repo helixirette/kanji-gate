@@ -67,3 +67,12 @@ input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--accent); }
 #skip-count { font-size: 96px; font-variant-numeric: tabular-nums; color: var(--bad); line-height: 1; }
 
 #write-area, #type-area { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; }
+.row { display: flex; gap: 8px; justify-content: center; }
+.kg-hint { animation: kgpulse 1.5s ease-in-out; }
+@keyframes kgpulse { 0% { opacity: 0; } 20%, 70% { opacity: .85; } 100% { opacity: 0; } }
+.kg-wrong { animation: kgfade .6s ease-out forwards; }
+@keyframes kgfade { from { opacity: .9; } to { opacity: 0; } }
+#grade { width: min(86vw, 340px); }
+#grade button { flex: 1; padding: 16px; border-radius: 12px; font-weight: 600; font-size: 17px; }
+.pass { background: var(--good); color: #0c2416; } .fail { background: var(--panel); color: var(--bad); border: 1px solid var(--bad); }
+#feedback { min-height: 30px; } #feedback b { display: inline; margin-right: 10px; }
