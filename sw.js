@@ -1,6 +1,6 @@
 /* Offline support: the gate must load with no signal, or you'd be locked out with no way to skip. */
-const V = 'kg-v5';
-const SHELL = ['./', 'index.html', 'style.css?v=5', 'app.js?v=5', 'vendor/hanzi-writer.min.js?v=5', 'manifest.webmanifest'];
+const V = 'kg-v6';
+const SHELL = ['./', 'index.html', 'style.css?v=6', 'app.js?v=6', 'vendor/hanzi-writer.min.js?v=6', 'manifest.webmanifest'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

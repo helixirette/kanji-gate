@@ -132,6 +132,12 @@ function grant(minutes, viaSkip) {
   showDone(until, viaSkip);
 }
 
+// One unlock is one open: once an Open button has taken her out of the page, the pass is spent.
+let passUsed = false;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && passUsed) { passUsed = false; store.set('until', 0); }
+});
+
 /* ---------- views ---------- */
 const views = ['quiz', 'done', 'empty', 'settings'];
 function show(v) {
@@ -143,7 +149,7 @@ function showDone(until, viaSkip) {
   show('done');
   const t = new Date(until);
   $('done-title').textContent = viaSkip ? 'Skipped' : 'Unlocked';
-  $('done-until').textContent = 'until ' + t.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  $('done-until').textContent = 'Good for one open, until ' + t.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   const box = $('done-actions'); box.innerHTML = '';
   const want = params.get('app');
   const keys = CFG.apps[want] ? [want] : Object.keys(CFG.apps);
@@ -151,7 +157,7 @@ function showDone(until, viaSkip) {
     keys.forEach(k => {
       const a = document.createElement('a');
       a.className = 'primary'; a.href = unlockLink(k, until); a.textContent = 'Open ' + CFG.apps[k].label;
-      a.dataset.app = k; box.appendChild(a);
+      a.dataset.app = k; a.onclick = () => { passUsed = true; }; box.appendChild(a);
     });
   }
   const s = dayStats(), st = streak();
@@ -373,7 +379,7 @@ function showSettings() {
   });
   if (!snapshot.collections.length) list.innerHTML = '<p class="hint">No collections in the snapshot yet.</p>';
   [...$('mode-seg').children].forEach(b => b.classList.toggle('on', b.dataset.mode === settings.mode));
-  $('version').textContent = 'Version 5';
+  $('version').textContent = 'Version 6';
   $('snapshot-info').textContent = snapshot.generatedAt
     ? 'Cards last published ' + new Date(snapshot.generatedAt * 1000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
     : '';
