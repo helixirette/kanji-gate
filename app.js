@@ -8,6 +8,7 @@ const CFG = window.KG_CONFIG = Object.assign({
   skipMin: 15,        // minutes given by the emergency skip
   skipWaitSec: 30,    // countdown before the skip takes effect
   hintAfter: 3,       // misses on one stroke before the hint shows
+  maxFailing: 2,      // once this many words are failing, stop adding new ones until one is passed
   leniency: 1.25,     // stroke matching tolerance (1 = library default)
   unlockShortcut: 'Kanji Unlock',
   apps: { discord: { label: 'Discord', scheme: 'discord://' },
@@ -19,6 +20,7 @@ const params = new URLSearchParams(location.search);
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const KANJI = /[㐀-䶿一-鿿]/;
+const onIOS = isIOS || params.get('platform') === 'ios';
 
 /* ---------- storage ---------- */
 const store = {
@@ -128,14 +130,18 @@ function grant(minutes, viaSkip) {
   const s = dayStats();
   if (viaSkip) s.skips++; else s.unlocks++;
   store.set('stats', stats);
-  try { window.postMessage({ kanjiGate: 'unlock', until }, location.origin); } catch {}
   showDone(until, viaSkip);
+  if (!onIOS) {
+    // On the Mac the browser extension keeps the pass, not this page, so hand it over and forget it.
+    try { window.postMessage({ kanjiGate: 'unlock', until }, location.origin); } catch {}
+    store.set('until', 0);
+  }
 }
 
-// One unlock is one open: once an Open button has taken her out of the page, the pass is spent.
-let passUsed = false;
+// One unlock is one open. The pass is spent the moment the unlock screen is left:
+// by an Open button, by switching tabs, or by leaving the browser.
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && passUsed) { passUsed = false; store.set('until', 0); }
+  if (document.hidden && !$('view-done').hidden) store.set('until', 0);
 });
 
 /* ---------- views ---------- */
@@ -153,19 +159,20 @@ function showDone(until, viaSkip) {
   const box = $('done-actions'); box.innerHTML = '';
   const want = params.get('app');
   const keys = CFG.apps[want] ? [want] : Object.keys(CFG.apps);
-  if (isIOS || params.get('platform') === 'ios') {
+  if (onIOS) {
     keys.forEach(k => {
       const a = document.createElement('a');
       a.className = 'primary'; a.href = unlockLink(k, until); a.textContent = 'Open ' + CFG.apps[k].label;
-      a.dataset.app = k; a.onclick = () => { passUsed = true; }; box.appendChild(a);
+      a.dataset.app = k; box.appendChild(a);
     });
   }
+  $('done-safari').hidden = !onIOS;
   const s = dayStats(), st = streak();
   $('done-stats').textContent = `Today: ${s.written} written · ${s.skips} skip${s.skips === 1 ? '' : 's'} · ${st}-day streak`;
 }
 
 /* ---------- quiz engine ---------- */
-let correct = 0, current = null, writer = null, retry = [], sinceMiss = 0, recent = [];
+let correct = 0, current = null, writer = null, retry = [], asked = 0, recent = [];
 let practice = false;
 function mode() {
   const m = params.get('mode') || settings.mode;
@@ -176,20 +183,26 @@ function renderDots() {
   $('dots').innerHTML = '';
   for (let i = 0; i < CFG.need; i++) { const d = document.createElement('i'); if (i < correct) d.className = 'on'; $('dots').appendChild(d); }
 }
+function failed(card) { retry.push({ card, at: asked }); }
 function pick() {
-  if (retry.length && sinceMiss >= 1) { sinceMiss = 0; return retry.shift(); }
+  asked++;
+  // Failed words return so they can be learned inside one session:
+  // one failing word comes back after one other word; with two failing, no new
+  // words are added and the two alternate until one is passed.
+  if (retry.length >= CFG.maxFailing || (retry.length && asked - retry[0].at >= 2)) return retry.shift().card;
   const ps = pools();
-  if (!ps.length) return null;
+  if (!ps.length) return retry.length ? retry.shift().card : null;
   let ptr = store.get('rot', 0);
   const p = ps[ptr % ps.length];
   store.set('rot', (ptr + 1) % 1e6);
   const keep = Math.min(10, Math.floor(p.cards.length / 2));
   recent = recent.slice(-keep);
-  const fresh = p.cards.filter(k => !recent.includes(k.w) && !retry.includes(k));
-  const from = fresh.length ? fresh : p.cards;
+  const waiting = retry.map(r => r.card);
+  const fresh = p.cards.filter(k => !recent.includes(k.w) && !waiting.includes(k));
+  const from = fresh.length ? fresh : p.cards.filter(k => !waiting.includes(k));
+  if (!from.length) return retry.shift().card;
   const card = from[Math.floor(Math.random() * from.length)];
   recent.push(card.w);
-  if (retry.length) sinceMiss++;
   return card;
 }
 function feedback(html, cls) { const f = $('feedback'); f.className = cls || ''; f.innerHTML = html; }
@@ -327,7 +340,7 @@ function grade(pass) {
   const { card } = current; current = null;
   $('grade').hidden = true; $('write-tools').hidden = false;
   dayStats().written++; store.set('stats', stats);
-  if (pass) correct++; else { retry.push(card); sinceMiss = 0; }
+  if (pass) correct++; else failed(card);
   renderDots(); next();
 }
 
@@ -350,7 +363,7 @@ function submitType(e) {
   current = null; inp.disabled = true;
   dayStats().written++; store.set('stats', stats);
   if (ok) { correct++; feedback(`<b>${esc(card.r)}</b>Correct`, 'good'); }
-  else { retry.push(card); sinceMiss = 0; feedback(`<b>${esc(card.r)}</b>You typed ${esc(normReading(inp.value))}. It’ll come back.`, 'bad'); }
+  else { failed(card); feedback(`<b>${esc(card.r)}</b>You typed ${esc(normReading(inp.value))}. It’ll come back.`, 'bad'); }
   renderDots();
   setTimeout(next, ok ? 800 : 2200);
 }
@@ -379,7 +392,7 @@ function showSettings() {
   });
   if (!snapshot.collections.length) list.innerHTML = '<p class="hint">No collections in the snapshot yet.</p>';
   [...$('mode-seg').children].forEach(b => b.classList.toggle('on', b.dataset.mode === settings.mode));
-  $('version').textContent = 'Version 6';
+  $('version').textContent = 'Version 8';
   $('snapshot-info').textContent = snapshot.generatedAt
     ? 'Cards last published ' + new Date(snapshot.generatedAt * 1000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
     : '';
