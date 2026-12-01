@@ -1,0 +1,15 @@
+{"schema":1,"generatedAt":1796140800,"knownIntervalDays":4,
+ "collections":[{"name":"Kaishi 1.5k","knownOnly":true},{"name":"Mined","knownOnly":true},{"name":"Hand-picked","knownOnly":false}],
+ "cards":[
+  {"w":"水","r":"みず","m":"water","k":true,"c":[0]},
+  {"w":"食べる","r":"たべる","m":"to eat","k":true,"c":[0]},
+  {"w":"学校","r":"がっこう","m":"school","k":true,"c":[0]},
+  {"w":"今日","r":"きょう","m":"today","k":true,"c":[0]},
+  {"w":"勉強","r":"べんきょう","m":"study","k":false,"c":[0]},
+  {"w":"友達","r":"ともだち","m":"friend","k":true,"c":[1]},
+  {"w":"約束","r":"やくそく","m":"promise","k":true,"c":[1]},
+  {"w":"踊る","r":"おどる","m":"to dance","k":true,"c":[1,2]},
+  {"w":"練習","r":"れんしゅう","m":"practice","k":false,"c":[1]},
+  {"w":"猫","r":"ねこ","m":"cat","k":false,"c":[2]},
+  {"w":"雨","r":"あめ","m":"rain","k":false,"c":[2]}
+ ]}

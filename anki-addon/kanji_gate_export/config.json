@@ -1,0 +1,15 @@
+{
+  "outputFolder": "~/Documents/GitHub/kanji-gate",
+  "knownIntervalDays": 4,
+  "autoPush": true,
+  "meaningMaxChars": 60,
+  "noteTypes": [
+    { "noteType": "Lapis", "expression": "Expression", "reading": "ExpressionReading", "meaning": "MainDefinition" },
+    { "noteType": "Kaishi 1.5k", "expression": "Word", "reading": "Word Reading", "meaning": "Word Meaning" }
+  ],
+  "collections": [
+    { "name": "Kaishi 1.5k", "search": "\"note:Kaishi 1.5k\"", "knownOnly": true },
+    { "name": "Mined", "search": "note:Lapis", "knownOnly": true },
+    { "name": "Hand-picked", "search": "tag:gate", "knownOnly": false }
+  ]
+}

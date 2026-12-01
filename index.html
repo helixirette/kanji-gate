@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#14161c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="data:,">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Kanji Gate</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div id="dots" aria-label="progress"></div>
+  <button id="btn-settings" class="icon" aria-label="Settings">⚙</button>
+</header>
+
+<main id="view-quiz" class="view">
+  <div id="prompt">
+    <div id="prompt-main"></div>
+    <div id="prompt-sub"></div>
+  </div>
+  <div id="word-strip"></div>
+
+  <section id="write-area" hidden>
+    <div id="pad-wrap"><div id="pad"></div></div>
+    <button id="btn-show" class="ghost">Show me</button>
+  </section>
+
+  <section id="type-area" hidden>
+    <form id="type-form" autocomplete="off">
+      <input id="type-input" type="text" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="reading (kana or romaji)">
+      <button class="primary" type="submit">Check</button>
+    </form>
+  </section>
+
+  <div id="feedback" role="status"></div>
+</main>
+
+<main id="view-done" class="view" hidden>
+  <div class="big">開</div>
+  <h1 id="done-title">Unlocked</h1>
+  <p id="done-until"></p>
+  <div id="done-actions"></div>
+  <p id="done-stats" class="stats"></p>
+  <button id="btn-more" class="ghost">Keep practising</button>
+</main>
+
+<main id="view-empty" class="view" hidden>
+  <h1>No words to ask</h1>
+  <p id="empty-why"></p>
+  <button id="btn-empty-settings" class="primary">Open settings</button>
+</main>
+
+<main id="view-settings" class="view" hidden>
+  <h1>Collections</h1>
+  <p class="hint">Pick which collections are in rotation. Questions cycle through them in turn.</p>
+  <div id="col-list"></div>
+  <h1>Mode</h1>
+  <div class="seg" id="mode-seg">
+    <button data-mode="auto">Auto</button>
+    <button data-mode="write">Write</button>
+    <button data-mode="type">Type</button>
+  </div>
+  <p class="hint" id="snapshot-info"></p>
+  <button id="btn-settings-done" class="primary">Done</button>
+</main>
+
+<footer id="foot">
+  <button id="btn-skip" class="ghost danger">Emergency skip</button>
+</footer>
+
+<div id="skip-overlay" hidden>
+  <div class="skip-box">
+    <p>Emergency skip</p>
+    <div id="skip-count">30</div>
+    <p class="hint" id="skip-note"></p>
+    <button id="btn-skip-cancel" class="primary">Cancel</button>
+  </div>
+</div>
+
+<script src="vendor/hanzi-writer.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
