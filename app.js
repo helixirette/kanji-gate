@@ -285,7 +285,7 @@ function mountWriter(ch, withOutline) {
   });
   writer.quiz({
     onCorrectStroke: d => {      // strokes you draw yourself stay white; only hinted ones are red
-      if (current !== my || my.given === d.strokeNum) return;
+      if (current !== my || my.given === d.strokeNum || my.given === 'all') return;
       my.strokeNum = d.strokeNum + 1;
     },
     onMistake: d => {
@@ -294,16 +294,18 @@ function mountWriter(ch, withOutline) {
       const w = $('pad-wrap'); w.classList.remove('shake'); void w.offsetWidth; w.classList.add('shake');
       if (d.mistakesOnStroke >= CFG.hintAfter) giveStroke();
     },
-    onComplete: () => { if (current === my) setTimeout(() => current === my && advanceKanji(), 650); },
+    onComplete: () => { if (current === my) setTimeout(() => current === my && advanceKanji(), my.given === 'all' ? 1600 : 650); },
   });
 }
-function showMe() {
-  if (!current || current.grading || mode() !== 'write' || current.pos >= current.chars.length) return;
-  current.hinted = true;
-  feedback('Shown. This word won’t count and will come back.', 'bad');
-  const ch = current.chars[current.pos], my = current;
-  try { writer.cancelQuiz(); } catch {}
-  writer.animateCharacter({ onComplete: () => { if (current === my) setTimeout(() => current === my && mountWriter(ch, true), 500); } });
+function showMe() {            // no animation: fill in every stroke not yet written, in red
+  const my = current;
+  if (!my || my.grading || mode() !== 'write' || my.pos >= my.chars.length || !writer || !my.data) return;
+  const total = my.data.strokes.length;
+  if (!my.hinted) { my.hinted = true; feedback('Shown.', 'bad'); }
+  for (let n = my.strokeNum || 0; n < total; n++) paintStroke(n, COLORS.hinted);
+  const from = my.strokeNum || 0;
+  my.given = 'all'; my.strokeNum = total;
+  for (let n = from; n < total; n++) writer.skipQuizStroke();
 }
 function hintStroke() {
   if (!current || mode() !== 'write' || current.pos >= current.chars.length) return;
@@ -371,6 +373,7 @@ function showSettings() {
   });
   if (!snapshot.collections.length) list.innerHTML = '<p class="hint">No collections in the snapshot yet.</p>';
   [...$('mode-seg').children].forEach(b => b.classList.toggle('on', b.dataset.mode === settings.mode));
+  $('version').textContent = 'Version 5';
   $('snapshot-info').textContent = snapshot.generatedAt
     ? 'Cards last published ' + new Date(snapshot.generatedAt * 1000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
     : '';
