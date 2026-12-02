@@ -150,6 +150,8 @@ function show(v) {
   views.forEach(n => $('view-' + n).hidden = n !== v);
   $('foot').hidden = v !== 'quiz';
   $('dots').style.visibility = v === 'quiz' ? 'visible' : 'hidden';
+  // The Mac script reads tab titles to tell a finished quiz from one in progress.
+  document.title = v === 'done' ? 'Kanji Gate \u00b7 unlocked' : 'Kanji Gate';
 }
 function showDone(until, viaSkip) {
   show('done');
@@ -392,7 +394,7 @@ function showSettings() {
   });
   if (!snapshot.collections.length) list.innerHTML = '<p class="hint">No collections in the snapshot yet.</p>';
   [...$('mode-seg').children].forEach(b => b.classList.toggle('on', b.dataset.mode === settings.mode));
-  $('version').textContent = 'Version 8';
+  $('version').textContent = 'Version 9';
   $('snapshot-info').textContent = snapshot.generatedAt
     ? 'Cards last published ' + new Date(snapshot.generatedAt * 1000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
     : '';
